@@ -21,6 +21,7 @@ import { SCENARIOS, getScenarioById } from './scenarios.js';
 import {
   chunkForStreaming,
   generateGuardianReply,
+  getLastLlmNotice,
   resolveActiveProvider,
 } from './llm.js';
 import { SessionStore } from './sessionStore.js';
@@ -116,10 +117,11 @@ export function createScamShieldServer(overrideConfig = null) {
 
   async function processCallTurn({ session, utterance, role = 'caller', abortSignal }) {
     const safeWord = store.getSafeWord();
-    const cleaned = redactSensitive(utterance || '').trim();
-    if (!cleaned) return null;
+    const rawUtterance = String(utterance || '').trim();
+    if (!rawUtterance) return null;
 
     if (session.mode === 'rehearsal') {
+      const cleaned = redactSensitive(rawUtterance);
       const scenario = getScenarioById(session.rehearsal.scenarioId || 'bank-otp');
       const evaluation = evaluateDefenseResponse(cleaned, safeWord);
       session.rehearsal.score = Math.max(0, Math.min(100, session.rehearsal.score + evaluation.delta));
@@ -139,6 +141,7 @@ export function createScamShieldServer(overrideConfig = null) {
           alertThreshold: config.scam.alertThreshold,
           safeWord,
         });
+        store.recordRiskPoint(session, scamAnalysis.riskScore);
         const coachReply =
           evaluation.feedback[0] +
           ` Next line in practice: "${scamLine}" What do you say back?`;
@@ -181,7 +184,7 @@ export function createScamShieldServer(overrideConfig = null) {
     }
 
     // Standard live Guard mode
-    const analysis = analyzeUtterance(cleaned, session, {
+    const analysis = analyzeUtterance(rawUtterance, session, {
       alertThreshold: config.scam.alertThreshold,
       safeWord,
     });
@@ -450,6 +453,7 @@ export function createScamShieldServer(overrideConfig = null) {
       if (req.method === 'GET' && pathname === '/api/status') {
         return sendJson(res, 200, {
           llmProvider: resolveActiveProvider(config.llm),
+          llmNotice: getLastLlmNotice(),
           twilioSmsLive: Boolean(
             config.twilio.accountSid &&
               config.twilio.authToken &&

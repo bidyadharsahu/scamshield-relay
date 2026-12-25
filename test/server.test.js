@@ -124,6 +124,7 @@ test('HTTP endpoints, TwiML XML, signature verification, and simulator flow work
 
     assert.ok(turn.session.riskScore >= 65);
     assert.equal(turn.session.guardianAlerted, true);
+    assert.equal(turn.session.redactedCount, 1);
     assert.ok(JSON.stringify(turn.session.transcript).includes('[CODE-REDACTED]'));
     assert.ok(!JSON.stringify(turn.session.transcript).includes('918273'));
 

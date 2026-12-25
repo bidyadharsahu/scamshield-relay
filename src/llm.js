@@ -95,6 +95,12 @@ function buildOfflineReply(analysis, mode, safeWord) {
   return 'I am listening. Say what the caller just asked you, or press 9 anytime to alert your trusted family member.';
 }
 
+let lastLlmNotice = 'ready';
+
+export function getLastLlmNotice() {
+  return lastLlmNotice;
+}
+
 async function callGemini(llmConfig, contextPrompt, history, signal) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     llmConfig.geminiModel
@@ -108,6 +114,15 @@ async function callGemini(llmConfig, contextPrompt, history, signal) {
     { role: 'user', parts: [{ text: contextPrompt }] },
   ];
 
+  const generationConfig = {
+    temperature: 0.25,
+    maxOutputTokens: 280,
+    responseMimeType: 'application/json',
+  };
+  if (/2\.5/.test(llmConfig.geminiModel)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -117,16 +132,16 @@ async function callGemini(llmConfig, contextPrompt, history, signal) {
     body: JSON.stringify({
       system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents,
-      generationConfig: {
-        temperature: 0.25,
-        maxOutputTokens: 160,
-        responseMimeType: 'application/json',
-      },
+      generationConfig,
     }),
     signal,
   });
 
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
+  if (!response.ok) {
+    const errBody = await response.json().catch(() => ({}));
+    const msg = errBody?.error?.status || errBody?.error?.message || `HTTP ${response.status}`;
+    throw new Error(`Gemini ${response.status}: ${String(msg).slice(0, 80)}`);
+  }
   const data = await response.json();
   return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
@@ -230,7 +245,7 @@ export async function generateGuardianReply({
     `Family safe word: ${safeWord}`,
   ].join('\n');
 
-  const timeoutSignal = AbortSignal.timeout(5500);
+  const timeoutSignal = AbortSignal.timeout(7500);
   const combinedSignal = abortSignal
     ? AbortSignal.any([abortSignal, timeoutSignal])
     : timeoutSignal;
@@ -245,17 +260,19 @@ export async function generateGuardianReply({
       raw = await callAnthropic(config.llm, contextPrompt, history, combinedSignal);
     }
     const parsed = parseHybridResponse(raw);
+    lastLlmNotice = parsed.spokenReply ? 'ok' : `${provider} empty reply`;
     return {
       text: parsed.spokenReply || offlineFallback,
-      provider: `${provider}-hybrid`,
+      provider: parsed.spokenReply ? `${provider}-hybrid` : `${provider}-fallback`,
       extraRiskDelta: parsed.extraRiskDelta,
       subtleTacticLabel: parsed.subtleTacticLabel,
       reason: parsed.reason,
     };
-  } catch {
+  } catch (err) {
     if (abortSignal?.aborted) {
       return { text: '', provider, aborted: true, extraRiskDelta: 0 };
     }
+    lastLlmNotice = String(err?.message || 'error').slice(0, 100);
     return {
       text: offlineFallback,
       provider: `${provider}-fallback`,
