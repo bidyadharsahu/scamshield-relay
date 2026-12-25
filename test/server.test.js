@@ -132,6 +132,20 @@ test('HTTP endpoints, TwiML XML, signature verification, and simulator flow work
     const report = await fetch(`${base}/api/sessions/${sid}/report`).then((r) => r.json());
     assert.equal(report.alerts.length, 1);
     assert.equal(report.alerts[0].simulated, true);
+
+    // Mailmeteor-style script scanner API
+    const scan = await fetch(`${base}/api/analyze-text`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: 'Urgent IRS arrest warrant! Do not tell anyone and read me OTP 445566 right now.',
+        withAi: false,
+      }),
+    }).then((r) => r.json());
+    assert.ok(scan.riskScore >= 65);
+    assert.ok(scan.highlights.length >= 3);
+    assert.equal(scan.redactedCount, 1);
+    assert.ok(!scan.sanitizedText.includes('445566'));
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));

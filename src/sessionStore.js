@@ -100,6 +100,7 @@ export class SessionStore {
       text: entry.text,
       riskScore: entry.riskScore ?? session.riskScore,
       tactics: entry.tactics || [],
+      highlights: entry.highlights || [],
       provider: entry.provider || null,
       interrupted: Boolean(entry.interrupted),
       at: new Date().toISOString(),

@@ -4,6 +4,7 @@ import {
   analyzeUtterance,
   applyAiRiskBoost,
   evaluateDefenseResponse,
+  findScamHighlights,
   maskPhone,
   redactSensitive,
   redactSensitiveWithCount,
@@ -107,4 +108,19 @@ test('applyAiRiskBoost raises risk safely for nuanced manipulation without dropp
   assert.equal(state.riskScore, 70);
   assert.equal(state.peakRiskScore, 70);
   assert.ok(state.detectedTactics.includes('AI_SUBTLE_PRESSURE'));
+});
+
+test('findScamHighlights produces sorted non-overlapping color-mapped highlights and redactions', () => {
+  const result = findScamHighlights(
+    'This is the bank fraud department. Do not hang up, install AnyDesk, and share OTP 654321 right now!'
+  );
+  assert.ok(result.riskScore >= 65);
+  assert.equal(result.redactedCount, 1);
+  assert.ok(result.sanitizedText.includes('[CODE-REDACTED]'));
+  assert.ok(!result.sanitizedText.includes('654321'));
+  assert.ok(result.highlights.length >= 4);
+  for (let i = 1; i < result.highlights.length; i += 1) {
+    assert.ok(result.highlights[i].start >= result.highlights[i - 1].end);
+  }
+  assert.ok(result.categorySummary.some((c) => c.id === 'REMOTE_ACCESS' && c.count >= 1));
 });

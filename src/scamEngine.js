@@ -315,3 +315,96 @@ export function evaluateDefenseResponse(text, safeWord = 'bluebird') {
 
   return { delta, feedback: points };
 }
+
+export const TACTIC_COLOR_KEYS = {
+  CREDENTIAL_REQUEST: 'red',
+  PAYMENT_PRESSURE: 'amber',
+  REMOTE_ACCESS: 'violet',
+  ISOLATION_SECRECY: 'pink',
+  URGENCY_THREAT: 'orange',
+  AUTHORITY_IMPERSONATION: 'blue',
+  EMOTIONAL_BAIT: 'slate',
+};
+
+/**
+ * Find all non-overlapping trigger phrases in text for 1:1 inline highlighting
+ * (Mailmeteor Spam Checker style) and per-category breakdown counts.
+ */
+export function findScamHighlights(text, options = {}) {
+  const safeText = redactSensitive(text || '');
+  const rawMatches = [];
+
+  for (const tactic of TACTIC_DEFINITIONS) {
+    for (const pattern of tactic.patterns) {
+      const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+      const globalRe = new RegExp(pattern.source, flags);
+      let m;
+      while ((m = globalRe.exec(safeText)) !== null) {
+        if (!m[0]) {
+          globalRe.lastIndex += 1;
+          continue;
+        }
+        rawMatches.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          text: m[0],
+          tacticId: tactic.id,
+          label: tactic.label,
+          severity: tactic.severity,
+          weight: tactic.weight,
+          guidance: tactic.guidance,
+          colorKey: TACTIC_COLOR_KEYS[tactic.id] || 'slate',
+        });
+      }
+    }
+  }
+
+  // Sort by start offset, preferring longer / higher-weight matches when overlapping.
+  rawMatches.sort((a, b) => a.start - b.start || b.end - a.end || b.weight - a.weight);
+
+  const highlights = [];
+  let cursor = 0;
+  for (const item of rawMatches) {
+    if (item.start >= cursor) {
+      highlights.push(item);
+      cursor = item.end;
+    }
+  }
+
+  const categorySummary = TACTIC_DEFINITIONS.map((t) => {
+    const count = highlights.filter((h) => h.tacticId === t.id).length;
+    return {
+      id: t.id,
+      label: t.label,
+      severity: t.severity,
+      colorKey: TACTIC_COLOR_KEYS[t.id] || 'slate',
+      guidance: t.guidance,
+      count,
+    };
+  });
+
+  // Compute an overall snapshot score for standalone pasted text.
+  const simState = {
+    riskScore: 0,
+    riskLevel: 'low',
+    detectedTactics: [],
+    redFlags: [],
+    guardianAlerted: false,
+    redactedCount: 0,
+    peakRiskScore: 0,
+  };
+  const analysis = analyzeUtterance(text || '', simState, options);
+
+  return {
+    sanitizedText: safeText,
+    highlights,
+    categorySummary,
+    riskScore: analysis.riskScore,
+    riskLevel: analysis.riskLevel,
+    redactedCount: simState.redactedCount,
+    matchedTactics: analysis.matchedTactics,
+    allTactics: analysis.allTactics,
+    primaryGuidance: analysis.primaryGuidance,
+    benignSignal: analysis.benignSignal,
+  };
+}

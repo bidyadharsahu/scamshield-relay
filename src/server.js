@@ -15,6 +15,7 @@ import {
   analyzeUtterance,
   applyAiRiskBoost,
   evaluateDefenseResponse,
+  findScamHighlights,
   redactSensitive,
 } from './scamEngine.js';
 import { SCENARIOS, getScenarioById } from './scenarios.js';
@@ -192,11 +193,13 @@ export function createScamShieldServer(overrideConfig = null) {
       session.safeWordVerified = true;
     }
 
+    const callerHighlights = findScamHighlights(analysis.sanitizedText).highlights;
     store.addTranscript(session, {
       role,
       text: analysis.sanitizedText,
       riskScore: analysis.riskScore,
       tactics: analysis.matchedTactics.map((t) => t.id),
+      highlights: callerHighlights,
     });
 
     let alertItem = null;
@@ -468,6 +471,7 @@ export function createScamShieldServer(overrideConfig = null) {
           alertThreshold: config.scam.alertThreshold,
           safeWord: store.getSafeWord(),
           scenarios: SCENARIOS,
+          categories: findScamHighlights('').categorySummary,
         });
       }
 
@@ -538,7 +542,66 @@ export function createScamShieldServer(overrideConfig = null) {
         return sendJson(res, 200, { safeWord: updated });
       }
 
-      // Create simulated call session (browser microphone / scenario playback)
+      // Standalone text / script scanner (Mailmeteor Spam Checker style)
+      if (req.method === 'POST' && pathname === '/api/analyze-text') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '').trim();
+        if (!text) {
+          return sendJson(res, 200, {
+            sanitizedText: '',
+            highlights: [],
+            categorySummary: findScamHighlights('').categorySummary,
+            riskScore: 0,
+            riskLevel: 'low',
+            redactedCount: 0,
+            aiReply: 'Paste or type any suspicious phone script above to inspect trigger tactics.',
+            provider: 'offline-guardian',
+          });
+        }
+
+        const scan = findScamHighlights(text, {
+          alertThreshold: config.scam.alertThreshold,
+          safeWord: store.getSafeWord(),
+        });
+
+        let aiReply =
+          scan.primaryGuidance ||
+          (scan.riskScore < 25
+            ? 'No high-pressure scam tactics detected. Still verify caller identity independently when in doubt.'
+            : 'Hang up safely and dial the official number on your card or bank statement.');
+        let provider = 'offline-guardian';
+
+        if (body.withAi) {
+          const llmResult = await generateGuardianReply({
+            config,
+            mode: 'guard',
+            utterance: scan.sanitizedText,
+            analysis: {
+              riskScore: scan.riskScore,
+              riskLevel: scan.riskLevel,
+              matchedTactics: scan.matchedTactics,
+              allTactics: scan.allTactics,
+              shouldAlertGuardian: scan.riskScore >= config.scam.alertThreshold,
+              sosRequested: false,
+              safeWordMentioned: false,
+              benignSignal: scan.benignSignal,
+              primaryGuidance: scan.primaryGuidance,
+            },
+            history: [],
+            safeWord: store.getSafeWord(),
+          });
+          aiReply = llmResult.text || aiReply;
+          provider = llmResult.provider;
+        }
+
+        return sendJson(res, 200, {
+          ...scan,
+          aiReply,
+          provider,
+        });
+      }
+
+      // Simulated / live browser call endpoints
       if (req.method === 'POST' && pathname === '/api/simulate/start') {
         const body = await readJsonBody(req);
         const scenario = body.scenarioId ? getScenarioById(body.scenarioId) : null;

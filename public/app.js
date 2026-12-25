@@ -1,85 +1,74 @@
-const RING_CIRCUMFERENCE = 465;
-
-const ICONS = {
-  rose: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-  violet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>',
-  amber: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20"/></svg>',
-  coral: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
-  indigo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.8 19.8 0 0 1 3.1 5.18 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.72l.4 2.81"/></svg>',
-  emerald: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>',
-};
+const RING_CIRCUMFERENCE = 251;
 
 const state = {
-  safeWord: 'bluebird',
+  safeWord: 'marigold',
   scenarios: [],
+  categories: [],
   sessions: [],
   alerts: [],
   selectedSessionId: null,
   playingTimer: null,
-  timerInterval: null,
   aiSpeakingUntil: 0,
   isRecording: false,
   audioCtx: null,
   analyser: null,
   micStream: null,
-  waveFrame: null,
-  waveEnergy: 0.14,
+  scriptScanTimer: null,
+  lastScriptResult: null,
+  activePane: 'live',
 };
 
 const els = {
   sseStatus: document.getElementById('sseStatus'),
-  llmStatus: document.getElementById('llmStatus'),
-  smsStatus: document.getElementById('smsStatus'),
+  llmStatusChip: document.getElementById('llmStatusChip'),
   twilioPhoneLabel: document.getElementById('twilioPhoneLabel'),
+  safeWordHero: document.getElementById('safeWordHero'),
   safeWordBadge: document.getElementById('safeWordBadge'),
   safeWordForm: document.getElementById('safeWordForm'),
   safeWordInput: document.getElementById('safeWordInput'),
   navScenarioCount: document.getElementById('navScenarioCount'),
   navAlertCount: document.getElementById('navAlertCount'),
-  stageTitle: document.getElementById('stageTitle'),
-  stageSubtitle: document.getElementById('stageSubtitle'),
   heroPlayBtn: document.getElementById('heroPlayBtn'),
   quickPracticeBtn: document.getElementById('quickPracticeBtn'),
-  gaugeFill: document.getElementById('gaugeFill'),
-  riskScore: document.getElementById('riskScore'),
-  riskLevel: document.getElementById('riskLevel'),
+  callerBanner: document.getElementById('callerBanner'),
+  trustVerdictPill: document.getElementById('trustVerdictPill'),
   activeCallSource: document.getElementById('activeCallSource'),
-  activeCallStatus: document.getElementById('activeCallStatus'),
+  activeProvider: document.getElementById('activeProvider'),
   activeCallTitle: document.getElementById('activeCallTitle'),
   activeCallCaller: document.getElementById('activeCallCaller'),
-  activeProvider: document.getElementById('activeProvider'),
-  tacticBadges: document.getElementById('tacticBadges'),
-  statPeakRisk: document.getElementById('statPeakRisk'),
-  statRedacted: document.getElementById('statRedacted'),
-  statAlertTime: document.getElementById('statAlertTime'),
-  statInterrupts: document.getElementById('statInterrupts'),
-  waveModeLabel: document.getElementById('waveModeLabel'),
+  gaugeFill: document.getElementById('gaugeFill'),
+  riskScore: document.getElementById('riskScore'),
+  sosBtn: document.getElementById('sosBtn'),
+  verifyBtn: document.getElementById('verifyBtn'),
+  resolveBtn: document.getElementById('resolveBtn'),
+  reportBtn: document.getElementById('reportBtn'),
+  ttsToggle: document.getElementById('ttsToggle'),
   waveformCanvas: document.getElementById('waveformCanvas'),
+  waveModeLabel: document.getElementById('waveModeLabel'),
+  transcript: document.getElementById('transcript'),
+  turnForm: document.getElementById('turnForm'),
+  turnInput: document.getElementById('turnInput'),
+  micBtn: document.getElementById('micBtn'),
+  stopPlayBtn: document.getElementById('stopPlayBtn'),
+  scriptInput: document.getElementById('scriptInput'),
+  highlightedProse: document.getElementById('highlightedProse'),
   quickStrip: document.getElementById('quickStrip'),
   scenarioGrid: document.getElementById('scenarioGrid'),
-  transcript: document.getElementById('transcript'),
-  sparkArea: document.getElementById('sparkArea'),
+  diagTrustText: document.getElementById('diagTrustText'),
+  diagScoreText: document.getElementById('diagScoreText'),
+  statRedacted: document.getElementById('statRedacted'),
+  statAlertTime: document.getElementById('statAlertTime'),
+  aiRiskPill: document.getElementById('aiRiskPill'),
+  aiAdviceText: document.getElementById('aiAdviceText'),
+  analyzeAiBtn: document.getElementById('analyzeAiBtn'),
+  flagTotalLabel: document.getElementById('flagTotalLabel'),
+  categoryStack: document.getElementById('categoryStack'),
   sparkLine: document.getElementById('sparkLine'),
-  flagCount: document.getElementById('flagCount'),
-  flagList: document.getElementById('flagList'),
   sessionCount: document.getElementById('sessionCount'),
   sessionList: document.getElementById('sessionList'),
   alertCount: document.getElementById('alertCount'),
   alertList: document.getElementById('alertList'),
   briefContainer: document.getElementById('briefContainer'),
-  verifyBtn: document.getElementById('verifyBtn'),
-  resolveBtn: document.getElementById('resolveBtn'),
-  reportBtn: document.getElementById('reportBtn'),
-  dockArt: document.getElementById('dockArt'),
-  dockTitle: document.getElementById('dockTitle'),
-  dockTimer: document.getElementById('dockTimer'),
-  dockRiskText: document.getElementById('dockRiskText'),
-  turnForm: document.getElementById('turnForm'),
-  turnInput: document.getElementById('turnInput'),
-  micBtn: document.getElementById('micBtn'),
-  ttsToggle: document.getElementById('ttsToggle'),
-  stopPlayBtn: document.getElementById('stopPlayBtn'),
-  sosBtn: document.getElementById('sosBtn'),
 };
 
 function escapeHtml(text) {
@@ -91,45 +80,62 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
-function highlightRedactions(text) {
-  return escapeHtml(text).replace(
+function styleRedactions(escapedHtml) {
+  return escapedHtml.replace(
     /\[(CODE|CARD|SSN|ID)-REDACTED\]/g,
-    '<span class="redacted-chip">[$1-REDACTED]</span>'
+    '<span class="redacted-chip">🔒 [$1-REDACTED]</span>'
   );
 }
 
-function colorForLevel(level) {
-  if (level === 'critical') return '#f43f5e';
-  if (level === 'elevated') return '#f59e0b';
-  if (level === 'caution') return '#facc15';
-  return '#10b981';
-}
-
-function labelForLevel(level) {
-  if (level === 'critical') return 'CRITICAL';
-  if (level === 'elevated') return 'ELEVATED';
-  if (level === 'caution') return 'CAUTION';
-  return 'SAFE';
+/**
+ * Safely render text with inline Mailmeteor-style pastel phrase highlights.
+ */
+function renderHighlightedText(text, highlights = []) {
+  const source = String(text ?? '');
+  if (!highlights || highlights.length === 0) {
+    return styleRedactions(escapeHtml(source));
+  }
+  const sorted = [...highlights].sort((a, b) => a.start - b.start);
+  let html = '';
+  let cursor = 0;
+  for (const h of sorted) {
+    if (h.start < cursor || h.end > source.length) continue;
+    if (h.start > cursor) {
+      html += styleRedactions(escapeHtml(source.slice(cursor, h.start)));
+    }
+    const slice = source.slice(h.start, h.end);
+    html += `<mark class="hl hl-${escapeHtml(h.colorKey || 'slate')}" title="${escapeHtml(h.label)}">${styleRedactions(escapeHtml(slice))}</mark>`;
+    cursor = h.end;
+  }
+  if (cursor < source.length) {
+    html += styleRedactions(escapeHtml(source.slice(cursor)));
+  }
+  return html;
 }
 
 function switchView(viewName) {
-  const titles = {
-    studio: ['Live Call Studio', 'Real-time Twilio ConversationRelay protection for English & Hinglish phone scams'],
-    scenarios: ['Scenario Library', 'Launch any realistic scam call or control call to test detection & coaching'],
-    alerts: ['Guardian Alert Log', 'Audit trail of live Twilio SMS dispatches and simulated demo alerts'],
-    brief: ['Post-Call Safety Brief', 'Redacted executive summary ready for family members, banks, or helplines'],
-    arch: ['Twilio ConversationRelay Engine', 'How live PSTN audio, WebSockets, redaction, and SMS alerts fit together'],
-  };
-  document.querySelectorAll('.nav-item').forEach((el) => {
+  document.querySelectorAll('.pill-link[data-view]').forEach((el) => {
     el.classList.toggle('active', el.dataset.view === viewName);
   });
   document.querySelectorAll('.view').forEach((el) => {
     el.classList.toggle('active', el.id === `view-${viewName}`);
   });
-  const [title, sub] = titles[viewName] || titles.studio;
-  els.stageTitle.textContent = title;
-  els.stageSubtitle.textContent = sub;
   if (viewName === 'brief') renderBrief();
+}
+
+function switchPane(paneName) {
+  state.activePane = paneName;
+  document.querySelectorAll('.mode-tab[data-pane]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.pane === paneName);
+  });
+  document.querySelectorAll('.pane').forEach((el) => {
+    el.classList.toggle('active', el.id === `pane-${paneName}`);
+  });
+  if (paneName === 'script') {
+    runScriptScan(false);
+  } else {
+    renderDiagnostics();
+  }
 }
 
 function speakText(text) {
@@ -138,7 +144,6 @@ function speakText(text) {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.rate = 1.03;
-    utter.onstart = () => { state.aiSpeakingUntil = Date.now() + 9000; };
     utter.onend = () => { state.aiSpeakingUntil = 0; };
     window.speechSynthesis.speak(utter);
     state.aiSpeakingUntil = Date.now() + Math.min(8000, Math.max(2000, text.length * 55));
@@ -167,144 +172,97 @@ function upsertSession(session) {
   if (!state.selectedSessionId) state.selectedSessionId = session.id;
 }
 
-function formatDuration(startedAt, endedAt) {
-  if (!startedAt) return '00:00';
-  const start = new Date(startedAt).getTime();
-  const end = endedAt ? new Date(endedAt).getTime() : Date.now();
-  const secs = Math.max(0, Math.floor((end - start) / 1000));
-  const m = String(Math.floor(secs / 60)).padStart(2, '0');
-  const s = String(secs % 60).padStart(2, '0');
-  return `${m}:${s}`;
+function verdictMeta(level) {
+  if (level === 'critical') return { banner: 'LIKELY VOICE SCAM · FAMILY ALERTED', word: 'Poor (High Risk)', cls: 'poor', pill: 'High risk' };
+  if (level === 'elevated' || level === 'caution') return { banner: 'SUSPICIOUS PRESSURE DETECTED', word: 'Okay (Caution)', cls: 'okay', pill: 'Medium risk' };
+  return { banner: 'CALLER TRUST: SAFE', word: 'Great (Safe)', cls: 'great', pill: 'Low risk' };
 }
 
-function renderScenarios() {
-  els.navScenarioCount.textContent = String(state.scenarios.length);
-  els.quickStrip.innerHTML = state.scenarios
-    .map(
-      (s) => `
-      <button class="mini-card" data-play="${escapeHtml(s.id)}">
-        <div class="cover-art ${escapeHtml(s.accent || 'rose')}">${ICONS[s.accent] || ICONS.rose}</div>
-        <div class="mini-card-meta">
-          <div class="mini-card-title">${escapeHtml(s.title)}</div>
-          <div class="mini-card-sub">${escapeHtml(s.badge)} · ${escapeHtml(s.durationHint || '~10s')}</div>
-        </div>
-      </button>`
-    )
-    .join('');
-
-  els.scenarioGrid.innerHTML = state.scenarios
-    .map(
-      (s) => `
-      <div class="album-card">
-        <div class="album-art ${escapeHtml(s.accent || 'rose')}">
-          <span class="album-badge">${escapeHtml(s.badge)}</span>
-          ${ICONS[s.accent] || ICONS.rose}
-        </div>
-        <h3>${escapeHtml(s.title)}</h3>
-        <p>${escapeHtml(s.description)}</p>
-        <div class="album-actions">
-          <button class="btn primary-glow" style="padding:8px 14px;font-size:0.78rem" data-play="${escapeHtml(s.id)}">Play Call</button>
-          ${s.expectedRisk === 'low' ? '' : `<button class="btn ghost" style="padding:8px 14px;font-size:0.78rem" data-practice="${escapeHtml(s.id)}">Practice</button>`}
-        </div>
-      </div>`
-    )
-    .join('');
-
-  document.querySelectorAll('[data-play]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      switchView('studio');
-      playScenario(btn.dataset.play);
-    });
-  });
-  document.querySelectorAll('[data-practice]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      switchView('studio');
-      startRehearsal(btn.dataset.practice);
-    });
-  });
-}
-
-function renderSparkline(session) {
-  const pts = session?.riskHistory?.length ? session.riskHistory : [{ score: 0 }, { score: 0 }];
-  const w = 320;
-  const h = 92;
-  const pad = 6;
-  const coords = pts.map((p, i) => {
-    const x = pts.length === 1 ? w : (i / (pts.length - 1)) * w;
-    const y = h - pad - ((Math.min(100, Math.max(0, p.score)) / 100) * (h - pad * 2));
-    return [x, y];
-  });
-  const lineD = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const areaD = `${lineD} L${w},${h} L0,${h} Z`;
-  const color = colorForLevel(session?.riskLevel || 'low');
-  els.sparkLine.setAttribute('d', lineD);
-  els.sparkLine.setAttribute('stroke', color);
-  els.sparkArea.setAttribute('d', areaD);
-}
-
-function renderHero() {
+function renderCallerBanner() {
   const s = selectedSession();
   const level = s?.riskLevel || 'low';
-  document.body.dataset.riskLevel = level;
+  const score = s?.riskScore ?? 0;
+  const meta = verdictMeta(level);
+
+  els.callerBanner.dataset.level = level;
+  els.trustVerdictPill.textContent = meta.banner;
+  els.gaugeFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE * score) / 100);
+  els.riskScore.textContent = String(score);
 
   els.sosBtn.disabled = !s;
   els.verifyBtn.disabled = !s;
-  els.resolveBtn.disabled = !s || s.status === 'resolved';
   els.reportBtn.disabled = !s;
-
-  const score = s?.riskScore ?? 0;
-  const color = colorForLevel(level);
-  const gradUrl =
-    level === 'critical'
-      ? 'url(#ringGradCrit)'
-      : level === 'elevated' || level === 'caution'
-      ? 'url(#ringGradWarn)'
-      : 'url(#ringGradSafe)';
-
-  els.gaugeFill.setAttribute('stroke', gradUrl);
-  els.gaugeFill.style.stroke = gradUrl;
-  els.gaugeFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE * score) / 100);
-  els.riskScore.textContent = String(score);
-  els.riskLevel.textContent = labelForLevel(level);
-  els.riskLevel.style.color = color;
-
-  els.dockArt.className = `dock-art ${level}`;
-  els.dockTitle.textContent = s ? s.title : 'ScamShield Ready';
-  els.dockTimer.textContent = s ? formatDuration(s.startedAt, s.endedAt) : '00:00';
-  els.dockRiskText.textContent = `${labelForLevel(level)} ${score}/100`;
+  els.resolveBtn.disabled = !s || s.status === 'resolved';
 
   if (!s) {
-    els.statPeakRisk.textContent = '0';
-    els.statRedacted.textContent = '0';
-    els.statAlertTime.textContent = '—';
-    els.statInterrupts.textContent = '0';
-    renderSparkline(null);
+    els.activeCallSource.textContent = 'READY';
+    els.activeProvider.textContent = 'standby';
+    els.activeCallTitle.textContent = 'Pick a live scenario or paste a suspicious call script';
     return;
   }
 
   els.activeCallSource.textContent = `${s.source.toUpperCase()} · ${s.mode.toUpperCase()}`;
-  els.activeCallStatus.textContent = s.safeWordVerified ? 'Safe Word Verified' : s.status;
-  els.activeCallTitle.textContent = s.title;
-  els.activeCallCaller.textContent =
-    s.mode === 'rehearsal'
-      ? `Defense Score: ${s.rehearsal?.score ?? 50}/100 · Caller ${s.fromMasked}`
-      : `Caller ${s.fromMasked} → ${s.toMasked} · PII auto-redacted`;
   els.activeProvider.textContent = s.provider || 'offline-guardian';
+  els.activeCallTitle.textContent = s.title;
+  els.activeCallCaller.innerHTML =
+    s.mode === 'rehearsal'
+      ? `Practice Defense Score: <strong>${s.rehearsal?.score ?? 50}/100</strong> · Caller ${escapeHtml(s.fromMasked)}`
+      : `Caller ${escapeHtml(s.fromMasked)} → ${escapeHtml(s.toMasked)} · ${s.safeWordVerified ? 'Safe Word Verified ✓' : 'PII auto-redacted'}`;
+}
 
-  els.statPeakRisk.textContent = String(s.peakRiskScore ?? score);
-  els.statRedacted.textContent = String(s.redactedCount ?? 0);
+function renderDiagnostics() {
+  const scriptMode = state.activePane === 'script' && state.lastScriptResult;
+  const s = selectedSession();
+
+  const score = scriptMode ? state.lastScriptResult.riskScore : (s?.riskScore ?? 0);
+  const level = scriptMode ? state.lastScriptResult.riskLevel : (s?.riskLevel || 'low');
+  const redacted = scriptMode ? state.lastScriptResult.redactedCount : (s?.redactedCount ?? 0);
+  const meta = verdictMeta(level);
+
+  els.diagTrustText.textContent = meta.word;
+  els.diagTrustText.className = `trust-word ${meta.cls}`;
+  els.diagScoreText.textContent = `${score} / 100`;
+  els.statRedacted.textContent = `${redacted} redacted`;
   els.statAlertTime.textContent =
-    s.timeToAlertMs !== null && s.timeToAlertMs !== undefined
+    !scriptMode && s?.timeToAlertMs !== null && s?.timeToAlertMs !== undefined
       ? `${(s.timeToAlertMs / 1000).toFixed(1)}s`
       : '—';
-  els.statInterrupts.textContent = String(s.interruptCount ?? 0);
 
-  els.tacticBadges.innerHTML =
-    s.detectedTactics.length === 0
-      ? '<span class="tactic-chip muted">Listening for pressure, secrecy, or code requests</span>'
-      : s.detectedTactics.map((t) => `<span class="tactic-chip">${escapeHtml(t.replace(/_/g, ' '))}</span>`).join('');
+  els.aiRiskPill.className = `risk-pill ${level}`;
+  els.aiRiskPill.textContent = meta.pill;
 
-  renderSparkline(s);
+  if (scriptMode) {
+    els.aiAdviceText.textContent = state.lastScriptResult.aiReply || 'Click below to run Gemini AI analysis on this pasted script.';
+  } else if (s) {
+    const lastAssistant = [...s.transcript].reverse().find((m) => m.role === 'assistant');
+    els.aiAdviceText.textContent =
+      lastAssistant?.text || 'Monitoring live speech for pressure, secrecy, and credential requests.';
+  }
+
+  // Category Breakdown Cards (1:1 color stripe with inline highlights)
+  let countsByCat = {};
+  if (scriptMode && state.lastScriptResult.categorySummary) {
+    for (const c of state.lastScriptResult.categorySummary) countsByCat[c.id] = c.count;
+  } else if (s) {
+    for (const flag of s.redFlags || []) {
+      countsByCat[flag.id] = (countsByCat[flag.id] || 0) + 1;
+    }
+  }
+
+  const totalFlags = Object.values(countsByCat).reduce((a, b) => a + b, 0);
+  els.flagTotalLabel.textContent = `${totalFlags} flag${totalFlags === 1 ? '' : 's'}`;
+
+  const sortedCats = [...state.categories].sort((a, b) => (countsByCat[b.id] || 0) - (countsByCat[a.id] || 0));
+  els.categoryStack.innerHTML = sortedCats
+    .map((cat) => {
+      const count = countsByCat[cat.id] || 0;
+      return `
+        <div class="cat-card ${escapeHtml(cat.colorKey)} ${count > 0 ? 'active' : ''}" title="${escapeHtml(cat.guidance)}">
+          <span>${escapeHtml(cat.label)}</span>
+          <span class="cat-count">(${count})</span>
+        </div>`;
+    })
+    .join('');
 }
 
 function renderTranscript() {
@@ -316,47 +274,43 @@ function renderTranscript() {
       const roleLabel =
         m.role === 'assistant' ? 'ScamShield AI' : m.role === 'system' ? 'System' : 'Caller';
       const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const bodyHtml =
+        m.role === 'caller'
+          ? renderHighlightedText(m.text, m.highlights || [])
+          : styleRedactions(escapeHtml(m.text));
       return `
         <div class="bubble ${escapeHtml(m.role)}">
           <div class="bubble-meta">
-            <span>${roleLabel}${m.interrupted ? ' · barge-in interrupted' : ''}</span>
+            <span>${roleLabel}${m.interrupted ? ' · interrupted' : ''}</span>
             <span>${escapeHtml(time)} · Risk ${m.riskScore}</span>
           </div>
-          <div>${highlightRedactions(m.text)}</div>
+          <div>${bodyHtml}</div>
         </div>`;
     })
     .join('');
   els.transcript.scrollTop = els.transcript.scrollHeight;
 }
 
-function renderLists() {
+function renderHistoryAndAlerts() {
   const s = selectedSession();
-  const flags = s?.redFlags || [];
-  els.flagCount.textContent = String(flags.length);
-  els.flagList.innerHTML =
-    flags.length === 0
-      ? '<div class="empty-small">Evidence snippets appear here with sensitive digits masked.</div>'
-      : [...flags]
-          .reverse()
-          .map(
-            (f) => `
-            <div class="flag-item ${escapeHtml(f.severity)}">
-              <div class="flag-title">${escapeHtml(f.label)}</div>
-              <div class="flag-quote">"${highlightRedactions(f.quote)}"</div>
-              <div class="flag-guide">${escapeHtml(f.guidance)}</div>
-            </div>`
-          )
-          .join('');
+  const pts = s?.riskHistory?.length ? s.riskHistory : [{ score: 0 }, { score: 0 }];
+  const coords = pts.map((p, i) => {
+    const x = pts.length === 1 ? 320 : (i / (pts.length - 1)) * 320;
+    const y = 62 - ((Math.min(100, Math.max(0, p.score)) / 100) * 54);
+    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  els.sparkLine.setAttribute('d', coords.join(' '));
+  els.sparkLine.setAttribute('stroke', s?.riskLevel === 'critical' ? '#e11d48' : '#0087ff');
 
   els.sessionCount.textContent = String(state.sessions.length);
   els.sessionList.innerHTML =
     state.sessions.length === 0
-      ? '<div class="empty-small">Your live Twilio &amp; simulator calls appear here.</div>'
+      ? '<div class="empty-small">Calls you play or receive via Twilio appear here.</div>'
       : state.sessions
           .map(
             (item) => `
-            <button class="session-item ${s && s.id === item.id ? 'active' : ''}" data-session="${escapeHtml(item.id)}">
-              <div class="session-meta">
+            <button type="button" class="session-item ${s && s.id === item.id ? 'active' : ''}" data-session="${escapeHtml(item.id)}">
+              <div>
                 <div class="session-title">${escapeHtml(item.title)}</div>
                 <div class="session-sub">${escapeHtml(item.source.toUpperCase())} · ${escapeHtml(item.mode)}</div>
               </div>
@@ -368,6 +322,7 @@ function renderLists() {
   els.sessionList.querySelectorAll('[data-session]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.selectedSessionId = btn.dataset.session;
+      switchPane('live');
       renderAll();
     });
   });
@@ -376,7 +331,7 @@ function renderLists() {
   els.navAlertCount.textContent = String(state.alerts.length);
   els.alertList.innerHTML =
     state.alerts.length === 0
-      ? '<div class="empty-hero small-pad"><div class="empty-title">Zero alerts triggered yet</div><div class="empty-sub">When risk crosses 65/100 (or SOS is pressed), Twilio SMS alerts are dispatched and logged here.</div></div>'
+      ? '<div class="empty-call">No alerts triggered yet. Cross 65/100 risk or press SOS to dispatch a Guardian SMS.</div>'
       : state.alerts
           .map(
             (a) => `
@@ -385,36 +340,76 @@ function renderLists() {
                 <span>${escapeHtml(a.reason)}</span>
                 <span>${a.simulated ? 'DEMO SMS' : 'LIVE TWILIO SMS'}</span>
               </div>
-              <div class="alert-body">${highlightRedactions(a.body)}</div>
+              <div class="alert-body">${styleRedactions(escapeHtml(a.body))}</div>
               <div class="alert-meta">To: ${escapeHtml(a.toMasked)} · Risk ${a.riskScore}/100</div>
             </div>`
           )
           .join('');
 }
 
+function renderScenarios() {
+  els.navScenarioCount.textContent = String(state.scenarios.length);
+  els.quickStrip.innerHTML = state.scenarios
+    .map(
+      (s) => `
+      <button type="button" class="scenario-pill-btn ${s.expectedRisk === 'low' ? 'safe' : ''}" data-play="${escapeHtml(s.id)}">
+        ${escapeHtml(s.title)}
+      </button>`
+    )
+    .join('');
+
+  els.scenarioGrid.innerHTML = state.scenarios
+    .map(
+      (s) => `
+      <div class="scenario-card">
+        <span class="risk-pill ${s.expectedRisk === 'low' ? 'low' : 'critical'}">${escapeHtml(s.badge)}</span>
+        <h3>${escapeHtml(s.title)}</h3>
+        <p>${escapeHtml(s.description)}</p>
+        <div class="scenario-actions">
+          <button type="button" class="btn-blue" data-play="${escapeHtml(s.id)}">Play Call</button>
+          ${s.expectedRisk === 'low' ? '' : `<button type="button" class="btn-subtle" data-practice="${escapeHtml(s.id)}">Practice</button>`}
+        </div>
+      </div>`
+    )
+    .join('');
+
+  document.querySelectorAll('[data-play]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchView('scanner');
+      switchPane('live');
+      playScenario(btn.dataset.play);
+    });
+  });
+  document.querySelectorAll('[data-practice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchView('scanner');
+      switchPane('live');
+      startRehearsal(btn.dataset.practice);
+    });
+  });
+}
+
 function renderBrief() {
   const s = selectedSession();
   if (!s) {
-    els.briefContainer.innerHTML =
-      '<div class="empty-hero"><div class="empty-title">Select or play a call to generate a Safety Brief</div><div class="empty-sub">Includes peak risk, tactics detected, secrets redacted, and a printable family summary.</div></div>';
+    els.briefContainer.innerHTML = '<div class="empty-call">Play or select a call to generate a redacted Post-Call Safety Brief.</div>';
     return;
   }
   els.briefContainer.innerHTML = `
-    <div class="card-head">
+    <div class="card-head-row">
       <h3>Safety Brief — ${escapeHtml(s.title)}</h3>
-      <span class="score-pill ${escapeHtml(s.riskLevel)}">${labelForLevel(s.riskLevel)} ${s.riskScore}/100</span>
+      <span class="score-pill ${escapeHtml(s.riskLevel)}">${s.riskScore}/100</span>
     </div>
-    <p class="stage-sub">Source: ${escapeHtml(s.source.toUpperCase())} · Caller: ${escapeHtml(s.fromMasked)} · Status: ${escapeHtml(s.status)}</p>
+    <p class="muted-note">Caller ${escapeHtml(s.fromMasked)} · Source: ${escapeHtml(s.source.toUpperCase())} · Status: ${escapeHtml(s.status)}</p>
     <div class="brief-grid">
-      <div class="brief-stat"><div class="stat-label">Peak Risk</div><div class="stat-val">${s.peakRiskScore ?? s.riskScore}/100</div></div>
-      <div class="brief-stat"><div class="stat-label">Tactics Caught</div><div class="stat-val">${s.detectedTactics.length}</div></div>
-      <div class="brief-stat"><div class="stat-label">Secrets Redacted</div><div class="stat-val">${s.redactedCount ?? 0}</div></div>
-      <div class="brief-stat"><div class="stat-label">Safe Word Verified</div><div class="stat-val">${s.safeWordVerified ? 'YES' : 'NO'}</div></div>
+      <div class="brief-stat"><div class="brief-label">Peak Risk</div><div class="brief-val">${s.peakRiskScore ?? s.riskScore}/100</div></div>
+      <div class="brief-stat"><div class="brief-label">Tactics Flagged</div><div class="brief-val">${s.detectedTactics.length}</div></div>
+      <div class="brief-stat"><div class="brief-label">Secrets Shielded</div><div class="brief-val">${s.redactedCount ?? 0}</div></div>
+      <div class="brief-stat"><div class="brief-label">Safe Word Checked</div><div class="brief-val">${s.safeWordVerified ? 'YES' : 'NO'}</div></div>
     </div>
-    <p class="disclaimer-note">Share this redacted summary with your bank or cybercrime helpline (India: <strong>1930</strong> / cybercrime.gov.in · US: <strong>ReportFraud.ftc.gov</strong>).</p>
-    <div class="brief-actions" style="margin-top:16px">
-      <button class="btn primary-glow" id="briefExportBtn">Download Redacted JSON</button>
-      <button class="btn ghost" id="briefPrintBtn">Print Summary</button>
+    <div class="scenario-actions">
+      <button type="button" class="btn-blue" id="briefExportBtn">Download Redacted JSON</button>
+      <button type="button" class="btn-subtle" id="briefPrintBtn">Print Summary</button>
     </div>`;
   document.getElementById('briefExportBtn')?.addEventListener('click', downloadReport);
   document.getElementById('briefPrintBtn')?.addEventListener('click', () => window.print());
@@ -422,102 +417,39 @@ function renderBrief() {
 
 function renderAll() {
   els.safeWordBadge.textContent = state.safeWord;
-  renderHero();
+  els.safeWordHero.textContent = state.safeWord;
+  renderCallerBanner();
   renderTranscript();
-  renderLists();
+  renderDiagnostics();
+  renderHistoryAndAlerts();
   renderBrief();
 }
 
-/* Live Canvas Waveform Visualizer (Web Audio API FFT + Ambient/TTS modes) */
-function startWaveformLoop() {
-  const canvas = els.waveformCanvas;
-  const ctx = canvas.getContext('2d');
-  const bars = 56;
-  const freqData = new Uint8Array(128);
-  let phase = 0;
-
-  const draw = () => {
-    phase += 0.085;
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    const level = selectedSession()?.riskLevel || 'low';
-    const grad = ctx.createLinearGradient(0, 0, w, 0);
-    if (level === 'critical') {
-      grad.addColorStop(0, '#f43f5e');
-      grad.addColorStop(0.5, '#fb7185');
-      grad.addColorStop(1, '#fb923c');
-    } else if (level === 'elevated' || level === 'caution') {
-      grad.addColorStop(0, '#f59e0b');
-      grad.addColorStop(0.5, '#facc15');
-      grad.addColorStop(1, '#fb7185');
-    } else {
-      grad.addColorStop(0, '#10b981');
-      grad.addColorStop(0.5, '#38bdf8');
-      grad.addColorStop(1, '#8b5cf6');
-    }
-    ctx.fillStyle = grad;
-
-    const speaking = Date.now() < state.aiSpeakingUntil || Boolean(state.playingTimer);
-    let realMic = false;
-    if (state.isRecording && state.analyser) {
-      state.analyser.getByteFrequencyData(freqData);
-      realMic = true;
-      els.waveModeLabel.textContent = 'LIVE MIC';
-    } else if (speaking) {
-      els.waveModeLabel.textContent = 'ACTIVE VOICE';
-    } else {
-      els.waveModeLabel.textContent = 'AMBIENT';
-    }
-
-    const step = w / bars;
-    const barW = Math.max(3, step * 0.54);
-
-    for (let i = 0; i < bars; i += 1) {
-      let amp;
-      if (realMic) {
-        amp = Math.max(0.08, freqData[i % freqData.length] / 255);
-      } else if (speaking) {
-        const wave = Math.sin(phase * 1.6 + i * 0.42) * 0.35 + Math.cos(phase * 0.9 - i * 0.25) * 0.25;
-        amp = 0.36 + Math.abs(wave) * (level === 'critical' ? 0.65 : 0.48);
-      } else {
-        const calm = Math.sin(phase * 0.55 + i * 0.28) * 0.09 + Math.sin(phase * 0.3 - i * 0.14) * 0.05;
-        amp = 0.11 + Math.abs(calm);
-      }
-      const barH = Math.max(5, Math.min(h - 6, amp * (h - 6)));
-      const x = i * step + (step - barW) / 2;
-      const y = (h - barH) / 2;
-      ctx.beginPath();
-      ctx.roundRect(x, y, barW, barH, barW / 2);
-      ctx.fill();
-    }
-
-    state.waveFrame = requestAnimationFrame(draw);
-  };
-  draw();
-}
-
-async function startMicVisualizer() {
-  if (!navigator.mediaDevices?.getUserMedia) return;
-  try {
-    state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = state.audioCtx.createMediaStreamSource(state.micStream);
-    state.analyser = state.audioCtx.createAnalyser();
-    state.analyser.fftSize = 256;
-    src.connect(state.analyser);
-  } catch {
-    // mic waveform is optional polish
+async function runScriptScan(withAi = false) {
+  const text = els.scriptInput.value;
+  if (withAi) {
+    els.analyzeAiBtn.textContent = 'Analyzing…';
+    els.analyzeAiBtn.disabled = true;
   }
-}
-
-function stopMicVisualizer() {
-  state.micStream?.getTracks().forEach((t) => t.stop());
-  state.micStream = null;
-  state.audioCtx?.close().catch(() => {});
-  state.audioCtx = null;
-  state.analyser = null;
+  try {
+    const res = await fetch('/api/analyze-text', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, withAi }),
+    });
+    const data = await res.json();
+    state.lastScriptResult = data;
+    els.highlightedProse.innerHTML = renderHighlightedText(data.sanitizedText, data.highlights);
+    if (withAi && data.aiReply) {
+      speakText(data.aiReply);
+    }
+    renderDiagnostics();
+  } finally {
+    if (withAi) {
+      els.analyzeAiBtn.textContent = 'Analyze with AI';
+      els.analyzeAiBtn.disabled = false;
+    }
+  }
 }
 
 async function createSimulatedSession({ scenarioId, mode = 'guard', title }) {
@@ -573,7 +505,7 @@ async function playScenario(scenarioId) {
     const line = scenario.turns[index];
     index += 1;
     await sendTurn(session.id, line);
-    state.playingTimer = setTimeout(step, 2600);
+    state.playingTimer = setTimeout(step, 2500);
   };
   step();
 }
@@ -606,24 +538,69 @@ async function downloadReport() {
   URL.revokeObjectURL(url);
 }
 
+function startWaveformLoop() {
+  const canvas = els.waveformCanvas;
+  const ctx = canvas.getContext('2d');
+  const bars = 60;
+  const freqData = new Uint8Array(128);
+  let phase = 0;
+
+  const draw = () => {
+    phase += 0.08;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const level = selectedSession()?.riskLevel || 'low';
+    ctx.fillStyle =
+      level === 'critical' ? '#e11d48' : level === 'elevated' || level === 'caution' ? '#d97706' : '#0087ff';
+
+    const speaking = Date.now() < state.aiSpeakingUntil || Boolean(state.playingTimer);
+    let realMic = false;
+    if (state.isRecording && state.analyser) {
+      state.analyser.getByteFrequencyData(freqData);
+      realMic = true;
+      els.waveModeLabel.textContent = 'LIVE MIC';
+    } else if (speaking) {
+      els.waveModeLabel.textContent = 'ACTIVE VOICE';
+    } else {
+      els.waveModeLabel.textContent = 'AMBIENT';
+    }
+
+    const step = w / bars;
+    const barW = Math.max(3, step * 0.52);
+    for (let i = 0; i < bars; i += 1) {
+      let amp = 0.14 + Math.abs(Math.sin(phase * 0.5 + i * 0.25)) * 0.1;
+      if (realMic) amp = Math.max(0.1, freqData[i % freqData.length] / 255);
+      else if (speaking) amp = 0.35 + Math.abs(Math.sin(phase * 1.5 + i * 0.42)) * 0.55;
+      const barH = Math.max(4, Math.min(h - 4, amp * (h - 4)));
+      const x = i * step + (step - barW) / 2;
+      const y = (h - barH) / 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, barW / 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+}
+
 function connectSse() {
   const es = new EventSource('/api/events');
   es.addEventListener('open', () => {
-    els.sseStatus.className = 'status-pill ok';
-    els.sseStatus.innerHTML = '<span class="pulse-dot"></span>Live SSE Active';
+    els.sseStatus.className = 'sse-chip ok';
+    els.sseStatus.innerHTML = '<span class="dot"></span>Live SSE';
   });
   es.addEventListener('error', () => {
-    els.sseStatus.className = 'status-pill err';
-    els.sseStatus.innerHTML = '<span class="pulse-dot"></span>Reconnecting…';
+    els.sseStatus.className = 'sse-chip err';
+    els.sseStatus.innerHTML = '<span class="dot"></span>Reconnecting…';
   });
   es.addEventListener('snapshot', (e) => {
     const snap = JSON.parse(e.data);
     state.safeWord = snap.safeWord || state.safeWord;
     state.sessions = snap.sessions || [];
     state.alerts = snap.alerts || [];
-    if (!state.selectedSessionId && state.sessions.length > 0) {
-      state.selectedSessionId = state.sessions[0].id;
-    }
+    if (!state.selectedSessionId && state.sessions.length > 0) state.selectedSessionId = state.sessions[0].id;
     renderAll();
   });
   es.addEventListener('session', (e) => {
@@ -639,9 +616,7 @@ function connectSse() {
   });
   es.addEventListener('alert', (e) => {
     const payload = JSON.parse(e.data);
-    if (payload.alert && !state.alerts.some((a) => a.id === payload.alert.id)) {
-      state.alerts.unshift(payload.alert);
-    }
+    if (payload.alert && !state.alerts.some((a) => a.id === payload.alert.id)) state.alerts.unshift(payload.alert);
     if (payload.session) upsertSession(payload.session);
     renderAll();
   });
@@ -658,58 +633,77 @@ function setupMic() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
     els.micBtn.disabled = true;
-    els.micBtn.title = 'Speech recognition unavailable in this browser';
     return;
   }
   const recognition = new SpeechRecognition();
   recognition.lang = 'en-US';
-  recognition.interimResults = false;
   recognition.onresult = async (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript || '';
-    if (!transcript) return;
+    const text = event.results?.[0]?.[0]?.transcript || '';
+    if (!text) return;
     let active = selectedSession();
     if (!active || active.status !== 'active') {
       active = await createSimulatedSession({ mode: 'guard', title: 'Live Mic Voice Check' });
     }
-    await sendTurn(active.id, transcript);
+    await sendTurn(active.id, text);
   };
-  const cleanup = () => {
+  const stopMic = () => {
     state.isRecording = false;
     els.micBtn.classList.remove('recording');
-    stopMicVisualizer();
+    state.micStream?.getTracks().forEach((t) => t.stop());
+    state.micStream = null;
+    state.audioCtx?.close().catch(() => {});
+    state.analyser = null;
   };
-  recognition.onend = cleanup;
-  recognition.onerror = cleanup;
+  recognition.onend = stopMic;
+  recognition.onerror = stopMic;
 
   els.micBtn.addEventListener('click', async () => {
-    if (state.isRecording) {
-      recognition.stop();
-    } else {
-      state.isRecording = true;
-      els.micBtn.classList.add('recording');
-      await startMicVisualizer();
-      recognition.start();
+    if (state.isRecording) return recognition.stop();
+    state.isRecording = true;
+    els.micBtn.classList.add('recording');
+    try {
+      state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = state.audioCtx.createMediaStreamSource(state.micStream);
+      state.analyser = state.audioCtx.createAnalyser();
+      state.analyser.fftSize = 256;
+      src.connect(state.analyser);
+    } catch {
+      // optional mic visualizer
     }
+    recognition.start();
   });
 }
 
 function wireEvents() {
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  document.querySelectorAll('[data-view]').forEach((el) => {
+    el.addEventListener('click', () => switchView(el.dataset.view));
   });
-  document.querySelectorAll('[data-jump]').forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.jump));
+  document.querySelectorAll('.mode-tab[data-pane]').forEach((el) => {
+    el.addEventListener('click', () => switchPane(el.dataset.pane));
   });
 
   els.heroPlayBtn.addEventListener('click', () => {
-    switchView('studio');
+    switchView('scanner');
+    switchPane('live');
     playScenario('bank-otp');
   });
   els.quickPracticeBtn.addEventListener('click', () => {
-    switchView('studio');
+    switchView('scanner');
+    switchPane('live');
     startRehearsal('digital-arrest');
   });
   els.stopPlayBtn.addEventListener('click', stopScenarioPlayback);
+
+  els.analyzeAiBtn.addEventListener('click', () => {
+    switchPane('script');
+    runScriptScan(true);
+  });
+
+  els.scriptInput.addEventListener('input', () => {
+    clearTimeout(state.scriptScanTimer);
+    state.scriptScanTimer = setTimeout(() => runScriptScan(false), 180);
+  });
 
   els.turnForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -718,7 +712,7 @@ function wireEvents() {
     els.turnInput.value = '';
     let active = selectedSession();
     if (!active || active.status !== 'active') {
-      active = await createSimulatedSession({ mode: 'guard', title: 'Live Browser Voice Check' });
+      active = await createSimulatedSession({ mode: 'guard', title: 'Live Voice Check' });
     }
     await sendTurn(active.id, text);
   });
@@ -768,24 +762,19 @@ function wireEvents() {
 
 async function init() {
   const status = await fetch('/api/status').then((r) => r.json());
-  state.safeWord = status.safeWord || 'bluebird';
+  state.safeWord = status.safeWord || 'marigold';
   state.scenarios = status.scenarios || [];
-  els.llmStatus.textContent = `Engine: ${status.llmProvider}`;
-  els.smsStatus.textContent = status.twilioSmsLive ? 'SMS: Live Twilio' : 'SMS: Demo Log';
-  if (status.twilioPhoneMasked) {
-    els.twilioPhoneLabel.textContent = status.twilioPhoneMasked;
-  }
+  state.categories = status.categories || [];
+  els.llmStatusChip.textContent = `Engine: ${status.llmProvider}`;
+  if (status.twilioPhoneMasked) els.twilioPhoneLabel.textContent = status.twilioPhoneMasked;
+
   renderScenarios();
   setupMic();
   wireEvents();
   connectSse();
   startWaveformLoop();
-  state.timerInterval = setInterval(() => {
-    const s = selectedSession();
-    if (s && s.status === 'active') {
-      els.dockTimer.textContent = formatDuration(s.startedAt, null);
-    }
-  }, 1000);
+  // Pre-populate inline highlighter preview immediately
+  runScriptScan(false);
 }
 
 init();
