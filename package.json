@@ -1,0 +1,28 @@
+{
+  "name": "scamshield-relay",
+  "version": "1.0.0",
+  "description": "Real-time Twilio ConversationRelay voice AI guardian that detects live phone scams, coaches vulnerable callers, and alerts trusted family members.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bidyadharsahu/scamshield-relay.git"
+  },
+  "homepage": "https://github.com/bidyadharsahu/scamshield-relay#readme",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "twilio",
+    "conversation-relay",
+    "voice-ai",
+    "scam-detection",
+    "accessibility",
+    "hackathon"
+  ]
+}

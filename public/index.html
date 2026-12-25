@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScamShield Relay — Voice AI Call Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-risk-level="low">
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+  </div>
+
+  <div class="studio-shell">
+    <!-- Left Rail (Suno-inspired sidebar) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M8.5 12h1.5l1.2-2.8 1.6 5.6 1.2-2.8h1.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">ScamShield</div>
+          <div class="brand-sub">RELAY STUDIO</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Studio navigation">
+        <button class="nav-item active" data-view="studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v18M8 7v10M4 10v4M16 6v12M20 10v4"/></svg>
+          <span>Live Studio</span>
+        </button>
+        <button class="nav-item" data-view="scenarios">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Scenarios</span>
+          <span class="nav-count" id="navScenarioCount">6</span>
+        </button>
+        <button class="nav-item" data-view="alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Alert Log</span>
+          <span class="nav-count alert" id="navAlertCount">0</span>
+        </button>
+        <button class="nav-item" data-view="brief">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+          <span>Call Brief</span>
+        </button>
+        <button class="nav-item" data-view="arch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 11.2 16.5 6.8M7.5 12.8l9 4.4"/></svg>
+          <span>Twilio Engine</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-card">
+        <div class="mini-label">FAMILY SAFE WORD</div>
+        <div class="safeword-row">
+          <span class="safeword-value" id="safeWordBadge">bluebird</span>
+          <span class="safeword-dot"></span>
+        </div>
+        <form id="safeWordForm" class="safeword-form">
+          <input id="safeWordInput" type="text" minlength="3" maxlength="32" placeholder="Change safe word…" aria-label="Family safe word" />
+          <button type="submit" class="btn-chip">Save</button>
+        </form>
+      </div>
+
+      <div class="sidebar-card phone-card">
+        <div class="mini-label">TWILIO VOICE LINE</div>
+        <div class="phone-number" id="twilioPhoneLabel">Simulator Ready</div>
+        <div class="phone-hint" id="twilioPhoneHint">Press 1 Guard · 2 Practice · 9 SOS</div>
+      </div>
+
+      <div class="sidebar-status">
+        <span class="status-pill" id="sseStatus"><span class="pulse-dot"></span>Connecting…</span>
+        <span class="status-pill" id="llmStatus">Engine: —</span>
+        <span class="status-pill" id="smsStatus">SMS: —</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <!-- Top Slim Header -->
+      <header class="stage-header">
+        <div>
+          <h1 id="stageTitle">Live Call Studio</h1>
+          <p class="stage-sub" id="stageSubtitle">
+            Real-time Twilio ConversationRelay protection for English &amp; Hinglish phone scams
+          </p>
+        </div>
+        <div class="header-actions">
+          <button class="btn ghost" id="quickPracticeBtn">Solo Judge Practice</button>
+          <button class="btn primary-glow" id="heroPlayBtn">Play Live Scam Demo</button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: LIVE STUDIO -->
+      <section class="view active" id="view-studio">
+        <div class="hero-stage">
+          <div class="hero-left">
+            <div class="ring-wrap">
+              <svg class="risk-ring" viewBox="0 0 180 180" aria-label="Scam risk gauge">
+                <defs>
+                  <linearGradient id="ringGradSafe" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#10b981"/>
+                    <stop offset="100%" stop-color="#38bdf8"/>
+                  </linearGradient>
+                  <linearGradient id="ringGradWarn" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#facc15"/>
+                  </linearGradient>
+                  <linearGradient id="ringGradCrit" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f43f5e"/>
+                    <stop offset="100%" stop-color="#fb923c"/>
+                  </linearGradient>
+                </defs>
+                <circle class="ring-track" cx="90" cy="90" r="74"/>
+                <circle class="ring-fill" id="gaugeFill" cx="90" cy="90" r="74"/>
+              </svg>
+              <div class="ring-center">
+                <div class="ring-score" id="riskScore">0</div>
+                <div class="ring-label" id="riskLevel">SAFE</div>
+              </div>
+            </div>
+
+            <div class="hero-info">
+              <div class="eyebrow-row">
+                <span class="eyebrow-pill" id="activeCallSource">STANDBY</span>
+                <span class="eyebrow-pill soft" id="activeCallStatus">Ready</span>
+                <span class="eyebrow-pill mono" id="activeProvider">idle</span>
+              </div>
+              <h2 id="activeCallTitle">Hit Play to intercept a live call</h2>
+              <p class="hero-caller" id="activeCallCaller">Caller ID masked · OTP, card, SSN &amp; Aadhaar auto-redacted</p>
+              <div class="tactic-row" id="tacticBadges">
+                <span class="tactic-chip muted">Listening for pressure, secrecy, or code requests</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-right">
+            <div class="waveform-card">
+              <div class="waveform-top">
+                <span class="mini-label">LIVE VOICE ACTIVITY SPECTRUM</span>
+                <span class="wave-mode" id="waveModeLabel">AMBIENT</span>
+              </div>
+              <canvas id="waveformCanvas" width="520" height="86"></canvas>
+            </div>
+
+            <div class="stats-row">
+              <div class="stat-tile">
+                <div class="stat-label">Peak Risk</div>
+                <div class="stat-val" id="statPeakRisk">0</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-label">Secrets Shielded</div>
+                <div class="stat-val" id="statRedacted">0</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-label">Time to Alert</div>
+                <div class="stat-val" id="statAlertTime">—</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-label">Interrupts</div>
+                <div class="stat-val" id="statInterrupts">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Scenario Strip (Suno mini album cards) -->
+        <div class="strip-section">
+          <div class="section-row">
+            <h3>Instant Demo Calls</h3>
+            <button class="link-btn" data-jump="scenarios">View all →</button>
+          </div>
+          <div class="quick-strip" id="quickStrip"></div>
+        </div>
+
+        <!-- Lower Split: Transcript + Red Flags / History -->
+        <div class="lower-grid">
+          <div class="glass-card transcript-card">
+            <div class="card-head">
+              <h3>Live Conversation &amp; Interventions</h3>
+              <div class="head-actions">
+                <button class="btn-chip" id="verifyBtn" disabled>Confirm Safe Word</button>
+                <button class="btn-chip" id="resolveBtn" disabled>Resolve</button>
+                <button class="btn-chip" id="reportBtn" disabled>Export JSON</button>
+              </div>
+            </div>
+            <div class="transcript-feed" id="transcript">
+              <div class="empty-hero">
+                <div class="empty-title">No call active yet</div>
+                <div class="empty-sub">Pick any scenario card above, click <strong>Play Live Scam Demo</strong>, or talk into your microphone in the call dock below.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="right-stack">
+            <div class="glass-card spark-card">
+              <div class="card-head">
+                <h3>Risk Trajectory</h3>
+                <span class="mini-label">0 → 100</span>
+              </div>
+              <svg id="sparklineSvg" viewBox="0 0 320 92" preserveAspectRatio="none" class="sparkline">
+                <defs>
+                  <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="32" x2="320" y2="32" stroke="rgba(244,63,94,0.35)" stroke-dasharray="4 4" stroke-width="1"/>
+                <path id="sparkArea" d="" fill="url(#sparkFill)"/>
+                <path id="sparkLine" d="" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <div class="spark-caption">Dashed line = Guardian SMS alert threshold (65/100)</div>
+            </div>
+
+            <div class="glass-card flags-card">
+              <div class="card-head">
+                <h3>Detected Red Flags</h3>
+                <span class="nav-count warn" id="flagCount">0</span>
+              </div>
+              <div class="compact-list" id="flagList">
+                <div class="empty-small">Evidence snippets appear here with sensitive digits masked.</div>
+              </div>
+            </div>
+
+            <div class="glass-card history-card">
+              <div class="card-head">
+                <h3>Recent Calls</h3>
+                <span class="nav-count" id="sessionCount">0</span>
+              </div>
+              <div class="compact-list" id="sessionList">
+                <div class="empty-small">Your live Twilio &amp; simulator calls appear here.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SCENARIO LIBRARY -->
+      <section class="view" id="view-scenarios">
+        <div class="scenario-grid" id="scenarioGrid"></div>
+      </section>
+
+      <!-- VIEW 3: ALERT LOG -->
+      <section class="view" id="view-alerts">
+        <div class="alerts-layout">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>Guardian SMS Dispatch Log</h3>
+              <span class="nav-count alert" id="alertCount">0</span>
+            </div>
+            <div class="alert-feed" id="alertList">
+              <div class="empty-hero small-pad">
+                <div class="empty-title">Zero alerts triggered yet</div>
+                <div class="empty-sub">When risk crosses 65/100 (or SOS is pressed), Twilio SMS alerts are dispatched and logged here.</div>
+              </div>
+            </div>
+          </div>
+          <div class="glass-card helpline-panel">
+            <h3>Official Reporting Helplines</h3>
+            <p class="help-line"><strong>India Cyber Crime:</strong> Call <strong>1930</strong> · cybercrime.gov.in</p>
+            <p class="help-line"><strong>United States FTC:</strong> ReportFraud.ftc.gov</p>
+            <p class="help-line"><strong>Rule #1:</strong> Never share an OTP, PIN, CVV, or screen access on an incoming call.</p>
+            <p class="disclaimer-note">ScamShield Relay is an AI safety assistant — not legal, financial, or emergency-services advice.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: CALL BRIEF -->
+      <section class="view" id="view-brief">
+        <div class="glass-card brief-card" id="briefContainer">
+          <div class="empty-hero">
+            <div class="empty-title">Select or play a call to generate a Safety Brief</div>
+            <div class="empty-sub">Includes peak risk, tactics detected, secrets redacted, and a printable family summary.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: ARCHITECTURE -->
+      <section class="view" id="view-arch">
+        <div class="arch-grid">
+          <div class="glass-card arch-step">
+            <div class="step-num">01</div>
+            <h3>PSTN Voice → Twilio</h3>
+            <p>Caller dials your US <code>+1</code> Twilio Voice number. <code>POST /twiml</code> verifies <code>X-Twilio-Signature</code> (HMAC-SHA1) and returns <code>&lt;ConversationRelay&gt;</code> TwiML with Deepgram STT, Google TTS, barge-in interruption, and DTMF enabled.</p>
+          </div>
+          <div class="glass-card arch-step">
+            <div class="step-num">02</div>
+            <h3>RFC 6455 WebSocket</h3>
+            <p>Twilio opens a persistent <code>wss://.../ws</code> session streaming <code>setup</code>, <code>prompt</code>, <code>interrupt</code>, and <code>dtmf</code> JSON events. Barge-in instantly aborts in-flight LLM generation via <code>AbortController</code>.</p>
+          </div>
+          <div class="glass-card arch-step">
+            <div class="step-num">03</div>
+            <h3>Hybrid Scam Intelligence</h3>
+            <p>A &lt;1 ms deterministic detector catches 7 English + Hinglish tactics and masks OTPs, cards, SSNs, and Aadhaar numbers before storage. Optional Gemini / OpenAI / Anthropic hybrid JSON scoring catches subtle paraphrased pressure.</p>
+          </div>
+          <div class="glass-card arch-step">
+            <div class="step-num">04</div>
+            <h3>Twilio SMS + Live SSE</h3>
+            <p>At risk ≥ 65 (or DTMF <code>9</code>), Twilio Messages API alerts the trusted family guardian with a redacted summary and family safe word while pushing real-time SSE updates to this studio.</p>
+          </div>
+        </div>
+        <div class="glass-card code-preview">
+          <div class="card-head">
+            <h3>Twilio ConversationRelay Controls (On Live Phone Call)</h3>
+          </div>
+          <div class="controls-table">
+            <div><kbd>1</kbd> Live Scam Guard Mode — silently listens, intervenes calmly on red flags</div>
+            <div><kbd>2</kbd> Solo-Judge Scam Rehearsal — plays a realistic scammer &amp; scores your defense</div>
+            <div><kbd>9</kbd> Instant Guardian SOS — sends family SMS &amp; exits safely with <code>handoffData</code></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Persistent Bottom Call Deck (Suno AI player bar style) -->
+  <footer class="call-dock">
+    <div class="dock-left">
+      <div class="dock-art" id="dockArt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div class="dock-meta">
+        <div class="dock-title" id="dockTitle">ScamShield Ready</div>
+        <div class="dock-sub"><span id="dockTimer">00:00</span> · <span id="dockRiskText">SAFE 0/100</span></div>
+      </div>
+    </div>
+
+    <form id="turnForm" class="dock-center">
+      <button type="button" id="micBtn" class="dock-circle" title="Talk using microphone (real waveform)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
+      </button>
+      <input
+        id="turnInput"
+        type="text"
+        placeholder="Speak or type caller's line (English or Hinglish)…"
+        autocomplete="off"
+      />
+      <button type="submit" id="sendTurnBtn" class="dock-send">Send</button>
+    </form>
+
+    <div class="dock-right">
+      <label class="tts-chip" title="Speak ScamShield AI replies aloud">
+        <input type="checkbox" id="ttsToggle" checked />
+        <span>Voice</span>
+      </label>
+      <button type="button" id="stopPlayBtn" class="dock-btn ghost" title="Stop auto-play" disabled>Stop</button>
+      <button type="button" id="sosBtn" class="dock-btn sos" disabled>SOS</button>
+    </div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
