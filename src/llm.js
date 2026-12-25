@@ -98,7 +98,7 @@ function buildOfflineReply(analysis, mode, safeWord) {
 async function callGemini(llmConfig, contextPrompt, history, signal) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     llmConfig.geminiModel
-  )}:generateContent?key=${encodeURIComponent(llmConfig.geminiApiKey)}`;
+  )}:generateContent`;
 
   const contents = [
     ...history.slice(-6).map((m) => ({
@@ -110,7 +110,10 @@ async function callGemini(llmConfig, contextPrompt, history, signal) {
 
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': llmConfig.geminiApiKey,
+    },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents,
